@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LinkCycle OS — Dashboard</title>
+<style>
+  @import url('data:text/css,');
+
+  :root {
+    --bg-primary: #0a0a0f;
+    --bg-secondary: #121218;
+    --bg-tertiary: #1a1a24;
+    --glass: rgba(255,255,255,0.04);
+    --glass-border: rgba(255,255,255,0.08);
+    --glass-hover: rgba(255,255,255,0.07);
+    --accent-blue: #007BFF;
+    --accent-blue-glow: rgba(0,123,255,0.3);
+    --accent-blue-dim: rgba(0,123,255,0.12);
+    --accent-green: #28a745;
+    --accent-green-glow: rgba(40,167,69,0.3);
+    --accent-green-dim: rgba(40,167,69,0.12);
+    --accent-cyan: #00d4ff;
+    --accent-orange: #ff6b35;
+    --text-primary: #e8eaf0;
+    --text-secondary: #8890a4;
+    --text-muted: #4a5068;
+    --sidebar-width: 220px;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+    --font: 'Trebuchet MS', 'Lucida Grande', 'Segoe UI', sans-serif;
+    --font-mono: 'Courier New', 'Lucida Console', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font);
+    font-size: 14px;
+    overflow: hidden;
+  }
+
+  /* ─── Background Grid ─── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(0,123,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,123,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0,123,255,0.06) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  /* ─── Layout ─── */
+  #app {
+    position: relative; z-index: 1;
+    display: flex; width: 100%; height: 100%;
+  }
+
+  /* ─── Sidebar ─── */
+  #sidebar {
+    width: var(--sidebar-width);
+    height: 100%;
+    background: rgba(10,10,20,0.9);
+    backdrop-filter: blur(24px);
+    border-right: 1px solid var(--glass-border);
+    display: flex; flex-direction: column;
+    padding: 0;
+    flex-shrink: 0;
+    position: relative; z-index: 10;
+  }
+
+  .sidebar-logo {
+    padding: 24px 20px 20px;
+    border-bottom: 1px solid var(--glass-border);
+  }
+  .logo-mark {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent-blue), #0040ff);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 20px var(--accent-blue-glow);
+    flex-shrink: 0;
+  }
+  .logo-icon svg { width: 20px; height: 20px; }
+  .logo-text { line-height: 1.1; }
+  .logo-text .brand { font-size: 15px; font-weight: 800; letter-spacing: 1px; color: #fff; }
+  .logo-text .sub { font-size: 9px; letter-spacing: 2px; color: var(--accent-blue); text-transform: uppercase; }
+
+  .sidebar-status {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--glass-border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .status-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent-green);
+    box-shadow: 0 0 8px var(--accent-green);
+    animation: pulse-dot 2s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  @keyframes pulse-dot {
+    0%,100% { opacity: 1; box-shadow: 0 0 8px var(--accent-green); }
+    50% { opacity: 0.5; box-shadow: 0 0 4px var(--accent-green); }
+  }
+  .status-label { font-size: 10px; letter-spacing: 1.5px; color: var(--accent-green); text-transform: uppercase; font-weight: 600; }
+
+  .sidebar-nav {
+    flex: 1;
+    padding: 16px 12px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .nav-section-label {
+    font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--text-muted); padding: 8px 8px 4px; font-weight: 600;
+  }
+
+  .nav-item {
+    display: flex; align-items: center; gap: 11px;
+    padding: 10px 12px; border-radius: var(--radius-sm);
+    cursor: pointer; transition: var(--transition);
+    border: 1px solid transparent;
+    position: relative; overflow: hidden;
+    user-select: none;
+  }
+  .nav-item::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 3px; border-radius: 0 2px 2px 0;
+    background: var(--accent-blue);
+    transform: scaleX(0); transform-origin: left;
+    transition: transform 0.2s ease;
+  }
+  .nav-item:hover { background: var(--glass-hover); border-color: var(--glass-border); }
+  .nav-item.active {
+    background: var(--accent-blue-dim);
+    border-color: rgba(0,123,255,0.25);
+    box-shadow: inset 0 0 20px rgba(0,123,255,0.08);
+  }
+  .nav-item.active::before { transform: scaleX(1); }
+  .nav-item .nav-icon { width: 20px; height: 20px; flex-shrink: 0; opacity: 0.7; transition: opacity 0.2s; }
+  .nav-item.active .nav-icon, .nav-item:hover .nav-icon { opacity: 1; }
+  .nav-item .nav-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); transition: color 0.2s; }
+  .nav-item.active .nav-label { color: var(--accent-blue); }
+  .nav-item:hover .nav-label { color: var(--text-primary); }
+  .nav-badge {
+    margin-left: auto; background: var(--accent-blue);
+    color: #fff; font-size: 10px; font-weight: 700;
+    padding: 2px 7px; border-radius: 20px;
+  }
+
+  .sidebar-footer {
+    padding: 16px 20px;
+    border-top: 1px solid var(--glass-border);
+  }
+  .user-card {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .user-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: linear-gradient(135deg, #007BFF, #28a745);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: #fff; flex-shrink: 0;
+  }
+  .user-info .user-name { font-size: 12px; font-weight: 700; color: var(--text-primary); }
+  .user-info .user-tier { font-size: 10px; color: var(--accent-green); }
+  .fullscreen-btn {
+    margin-left: auto; cursor: pointer;
+    width: 28px; height: 28px; border-radius: 6px;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    display: flex; align-items: center; justify-content: center;
+    transition: var(--transition); color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+  .fullscreen-btn:hover { background: var(--accent-blue-dim); color: var(--accent-blue); border-color: rgba(0,123,255,0.3); }
+
+  /* ─── Main Content ─── */
+  #main {
+    flex: 1; height: 100%; overflow-y: auto; overflow-x: hidden;
+    padding: 28px 30px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--text-muted) transparent;
+  }
+  #main::-webkit-scrollbar { width: 4px; }
+  #main::-webkit-scrollbar-track { background: transparent; }
+  #main::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 2px; }
+
+  .view { display: none; animation: fadeIn 0.35s ease; }
+  .view.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* ─── Page Header ─── */
+  .page-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 28px;
+  }
+  .page-title-group .page-subtitle { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent-blue); font-weight: 600; margin-bottom: 4px; }
+  .page-title-group .page-title { font-size: 26px; font-weight: 800; color: #fff; letter-spacing: -0.5px; }
+  .page-actions { display: flex; gap: 10px; align-items: center; }
+  .time-display { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); background: var(--glass); border: 1px solid var(--glass-border); padding: 6px 12px; border-radius: var(--radius-sm); }
+
+  /* ─── Glass Cards ─── */
+  .glass-card {
+    background: var(--glass);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    padding: 22px;
+    transition: var(--transition);
+    position: relative; overflow: hidden;
+  }
+  .glass-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+  }
+  .glass-card:hover { border-color: rgba(255,255,255,0.12); box-shadow: 0 8px 40px rgba(0,0,0,0.4); }
+
+  /* ─── HOME VIEW ─── */
+  .home-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: auto auto auto;
+    gap: 18px;
+  }
+
+  /* Earnings Hero */
+  .earnings-card {
+    grid-column: 1 / 3;
+    background: linear-gradient(135deg, rgba(0,123,255,0.15), rgba(0,123,255,0.04));
+    border-color: rgba(0,123,255,0.3);
+    padding: 28px;
+  }
+  .earnings-card::after {
+    content: ''; position: absolute; right: -30px; top: -30px;
+    width: 160px; height: 160px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,123,255,0.15), transparent 70%);
+    pointer-events: none;
+  }
+  .earnings-label { font-size: 10px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--accent-blue); font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .earnings-label::after { content: ''; flex: 1; height: 1px; background: rgba(0,123,255,0.2); }
+  .earnings-amount { font-size: 44px; font-weight: 900; color: #fff; letter-spacing: -2px; line-height: 1; margin-bottom: 6px; font-family: 'Georgia', serif; }
+  .earnings-amount span { font-size: 20px; font-weight: 400; color: var(--text-secondary); vertical-align: super; font-family: var(--font); }
+  .earnings-meta { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+  .earnings-growth { display: flex; align-items: center; gap: 5px; color: var(--accent-green); font-size: 12px; font-weight: 700; }
+  .earnings-growth svg { width: 14px; height: 14px; }
+  .earnings-period { font-size: 11px; color: var(--text-muted); }
+  .sparkline { margin-top: 16px; }
+  .sparkline svg { width: 100%; height: 50px; }
+
+  /* AI Chat (right column) */
+  .ai-card {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    display: flex; flex-direction: column;
+  }
+  .card-title { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-secondary); font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .card-title svg { width: 14px; height: 14px; }
+  .ai-status-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--accent-green-dim); border: 1px solid rgba(40,167,69,0.2); border-radius: var(--radius-sm); margin-bottom: 12px; }
+  .ai-status-bar .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-green); animation: pulse-dot 2s infinite; }
+  .ai-status-bar span { font-size: 10px; color: var(--accent-green); font-weight: 600; letter-spacing: 1px; }
+  .chat-window {
+    flex: 1; min-height: 160px;
+    background: rgba(0,0,0,0.3); border-radius: var(--radius-sm);
+    padding: 12px; overflow-y: auto; margin-bottom: 10px;
+    font-family: var(--font-mono); font-size: 11px; line-height: 1.7;
+    color: var(--accent-green);
+    scrollbar-width: thin; scrollbar-color: var(--text-muted) transparent;
+  }
+  .chat-window::-webkit-scrollbar { width: 3px; }
+  .chat-window::-webkit-scrollbar-thumb { background: var(--text-muted); }
+  .chat-line { margin-bottom: 2px; }
+  .chat-line.sys { color: var(--accent-blue); }
+  .chat-line.warn { color: var(--accent-orange); }
+  .chat-line.success { color: var(--accent-green); }
+  .cursor-blink { animation: blink 1s step-end infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 9px 16px; border-radius: var(--radius-sm);
+    font-size: 12px; font-weight: 700; letter-spacing: 0.5px;
+    cursor: pointer; border: none; transition: var(--transition);
+    font-family: var(--font); text-transform: uppercase;
+  }
+  .btn-primary {
+    background: var(--accent-blue);
+    color: #fff;
+    box-shadow: 0 4px 20px var(--accent-blue-glow);
+  }
+  .btn-primary:hover { background: #0066dd; box-shadow: 0 6px 28px var(--accent-blue-glow); transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-ghost {
+    background: var(--glass); color: var(--text-secondary);
+    border: 1px solid var(--glass-border);
+  }
+  .btn-ghost:hover { background: var(--glass-hover); color: var(--text-primary); }
+  .btn svg { width: 14px; height: 14px; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+
+  /* Status Cards Row */
+  .status-row { grid-column: 1 / 3; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .status-card { padding: 16px 18px; }
+  .status-card .card-title { margin-bottom: 8px; }
+  .status-card-value { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .status-card-value .indicator { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .ind-green { background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); animation: pulse-dot 2s infinite; }
+  .ind-blue { background: var(--accent-blue); box-shadow: 0 0 8px var(--accent-blue); }
+  .status-card-sub { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+
+  /* Impact Footer */
+  .impact-card { grid-column: 1 / 4; padding: 16px 22px; }
+  .impact-inner { display: flex; align-items: center; gap: 0; flex-wrap: wrap; }
+  .impact-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; margin-right: 20px; }
+  .impact-item { display: flex; align-items: center; gap: 8px; padding: 0 20px; border-right: 1px solid var(--glass-border); }
+  .impact-item:last-of-type { border-right: none; }
+  .impact-item svg { width: 16px; height: 16px; }
+  .impact-val { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+  .impact-desc { font-size: 10px; color: var(--text-muted); }
+
+  /* ─── FREELANCE HUB ─── */
+  .hub-grid { display: grid; grid-template-columns: 1fr 280px; gap: 18px; }
+  .tasks-area {}
+  .tasks-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .tasks-header h3 { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+  .task-filter { display: flex; gap: 6px; }
+  .filter-btn { font-size: 10px; padding: 4px 10px; border-radius: 20px; cursor: pointer; border: 1px solid var(--glass-border); background: transparent; color: var(--text-muted); font-family: var(--font); transition: var(--transition); }
+  .filter-btn.active, .filter-btn:hover { background: var(--accent-blue-dim); border-color: rgba(0,123,255,0.3); color: var(--accent-blue); }
+
+  .task-card { padding: 20px; margin-bottom: 12px; cursor: pointer; }
+  .task-card:hover { border-color: rgba(0,123,255,0.2); }
+  .task-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+  .task-name { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 3px; }
+  .task-category { font-size: 10px; color: var(--text-muted); letter-spacing: 1px; }
+  .task-reward { text-align: right; }
+  .task-reward .amount { font-size: 18px; font-weight: 800; color: var(--accent-green); }
+  .task-reward .currency { font-size: 10px; color: var(--text-muted); }
+  .task-footer { display: flex; align-items: center; justify-content: space-between; }
+  .task-badge {
+    font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    padding: 3px 10px; border-radius: 20px;
+  }
+  .badge-available { background: var(--accent-blue-dim); color: var(--accent-blue); border: 1px solid rgba(0,123,255,0.2); }
+  .badge-new { background: rgba(255,107,53,0.12); color: var(--accent-orange); border: 1px solid rgba(255,107,53,0.2); }
+  .badge-progress { background: var(--accent-green-dim); color: var(--accent-green); border: 1px solid rgba(40,167,69,0.2); }
+
+  .progress-bar { margin-top: 10px; }
+  .progress-label { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 10px; color: var(--text-muted); }
+  .progress-track { height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--accent-green), #5aef8a); transition: width 1s ease; }
+
+  /* Wallet Sidebar */
+  .wallet-card { padding: 22px; }
+  .wallet-amount { font-size: 30px; font-weight: 900; color: #fff; letter-spacing: -1px; margin: 10px 0; }
+  .wallet-currency { font-size: 13px; color: var(--text-muted); }
+  .wallet-divider { height: 1px; background: var(--glass-border); margin: 16px 0; }
+  .wallet-stat { display: flex; justify-content: space-between; margin-bottom: 10px; }
+  .wallet-stat-label { font-size: 11px; color: var(--text-muted); }
+  .wallet-stat-val { font-size: 11px; font-weight: 700; color: var(--text-primary); }
+  .withdraw-btn { width: 100%; margin-top: 14px; justify-content: center; }
+  .wallet-transactions { margin-top: 20px; }
+  .wallet-tx { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--glass-border); }
+  .wallet-tx:last-child { border-bottom: none; }
+  .tx-name { font-size: 11px; color: var(--text-secondary); }
+  .tx-date { font-size: 10px; color: var(--text-muted); }
+  .tx-amount { font-size: 12px; font-weight: 700; color: var(--accent-green); }
+
+  /* ─── LEARNING LAB ─── */
+  .learning-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .skill-card { padding: 20px; }
+  .skill-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .skill-icon.blue { background: var(--accent-blue-dim); border: 1px solid rgba(0,123,255,0.2); }
+  .skill-icon.green { background: var(--accent-green-dim); border: 1px solid rgba(40,167,69,0.2); }
+  .skill-icon.orange { background: rgba(255,107,53,0.1); border: 1px solid rgba(255,107,53,0.2); }
+  .skill-icon.cyan { background: rgba(0,212,255,0.08); border: 1px solid rgba(0,212,255,0.2); }
+  .skill-name { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; }
+  .skill-desc { font-size: 11px; color: var(--text-muted); line-height: 1.5; margin-bottom: 12px; }
+  .skill-meta { display: flex; justify-content: space-between; align-items: center; }
+  .skill-level { font-size: 10px; color: var(--accent-blue); font-weight: 700; letter-spacing: 1px; }
+  .skill-xp { font-size: 10px; color: var(--text-muted); }
+
+  /* ─── NIST SECURITY VIEW ─── */
+  .cert-wrapper { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+  .cert-card {
+    width: 100%; max-width: 860px;
+    background: linear-gradient(135deg, rgba(0,0,0,0.6), rgba(0,123,255,0.05));
+    border: 1px solid rgba(0,123,255,0.25);
+    border-radius: var(--radius);
+    padding: 40px 50px;
+    position: relative;
+    backdrop-filter: blur(20px);
+  }
+  .cert-card::before {
+    content: '';
+    position: absolute; inset: 8px;
+    border: 1px solid rgba(0,123,255,0.1);
+    border-radius: 8px;
+    pointer-events: none;
+  }
+  .cert-corner { position: absolute; width: 20px; height: 20px; }
+  .cert-corner svg { width: 100%; height: 100%; }
+  .cert-corner.tl { top: 16px; left: 16px; }
+  .cert-corner.tr { top: 16px; right: 16px; transform: rotate(90deg); }
+  .cert-corner.bl { bottom: 16px; left: 16px; transform: rotate(-90deg); }
+  .cert-corner.br { bottom: 16px; right: 16px; transform: rotate(180deg); }
+
+  .cert-header { text-align: center; margin-bottom: 32px; }
+  .cert-authority { font-size: 10px; letter-spacing: 4px; text-transform: uppercase; color: var(--accent-blue); font-weight: 700; margin-bottom: 8px; }
+  .cert-title { font-size: 28px; font-weight: 900; color: #fff; letter-spacing: -0.5px; margin-bottom: 6px; }
+  .cert-subtitle { font-size: 12px; color: var(--text-muted); letter-spacing: 1px; }
+
+  .cert-body { display: grid; grid-template-columns: 1fr auto 1fr; gap: 30px; align-items: start; }
+  .cert-fields {}
+  .cert-field { margin-bottom: 20px; }
+  .cert-field-label { font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; margin-bottom: 5px; }
+  .cert-field-value { font-size: 13px; font-weight: 700; color: var(--text-primary); padding: 8px 12px; background: rgba(0,0,0,0.3); border-radius: var(--radius-sm); border-left: 2px solid var(--accent-blue); font-family: var(--font-mono); }
+  .cert-field-value.success { border-left-color: var(--accent-green); color: var(--accent-green); }
+
+  .cert-seal { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .seal-ring {
+    width: 110px; height: 110px; border-radius: 50%;
+    border: 3px solid var(--accent-blue);
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    box-shadow: 0 0 30px var(--accent-blue-glow), inset 0 0 30px rgba(0,123,255,0.1);
+    animation: seal-rotate 20s linear infinite;
+  }
+  @keyframes seal-rotate {
+    from { box-shadow: 0 0 30px var(--accent-blue-glow), inset 0 0 30px rgba(0,123,255,0.1); }
+    50% { box-shadow: 0 0 50px var(--accent-blue-glow), inset 0 0 50px rgba(0,123,255,0.15); }
+    to { box-shadow: 0 0 30px var(--accent-blue-glow), inset 0 0 30px rgba(0,123,255,0.1); }
+  }
+  .seal-inner { width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, rgba(0,123,255,0.3), rgba(0,64,255,0.2)); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(0,123,255,0.4); }
+  .seal-text { font-size: 9px; letter-spacing: 1px; color: var(--accent-blue); text-transform: uppercase; font-weight: 700; text-align: center; }
+
+  .cert-footer { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--glass-border); display: flex; justify-content: space-between; align-items: center; }
+  .cert-hash { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); }
+  .cert-verified { display: flex; align-items: center; gap: 8px; }
+  .cert-verified svg { width: 16px; height: 16px; color: var(--accent-green); }
+  .cert-verified span { font-size: 12px; font-weight: 700; color: var(--accent-green); }
+
+  /* ─── Scrollbar ─── */
+  .glass-card.full { width: 100%; }
+
+  /* ─── Responsive tweaks ─── */
+  @media (max-width: 1200px) {
+    :root { --sidebar-width: 190px; }
+    #main { padding: 20px 22px; }
+    .home-grid { grid-template-columns: 1fr 1fr; }
+    .earnings-card { grid-column: 1 / 2; }
+    .ai-card { grid-column: 2; grid-row: 1 / 2; }
+    .status-row { grid-column: 1 / 3; }
+    .impact-card { grid-column: 1 / 3; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ═══════════════ SIDEBAR ═══════════════ -->
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">
+        <div class="logo-icon">
+          <svg viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+            <circle cx="10" cy="10" r="4"/>
+            <path d="M10 2C5.6 2 2 5.6 2 10"/>
+            <path d="M10 18c4.4 0 8-3.6 8-8"/>
+            <path d="M2 10c0 4.4 3.6 8 8 8"/>
+            <path d="M18 10c0-4.4-3.6-8-8-8"/>
+          </svg>
+        </div>
+        <div class="logo-text">
+          <div class="brand">LinkCycle</div>
+          <div class="sub">OS v2.4.1</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-status">
+      <div class="status-dot"></div>
+      <span class="status-label">Offline Mode Active</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Navigation</div>
+
+      <div class="nav-item active" data-view="home">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l7-7 7 7M4 8v9a1 1 0 001 1h4v-4h2v4h4a1 1 0 001-1V8"/>
+        </svg>
+        <span class="nav-label">Home</span>
+      </div>
+
+      <div class="nav-item" data-view="freelance">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="16" height="12" rx="2"/>
+          <path d="M6 5V4a2 2 0 014 0v1M10 11v2"/>
+          <circle cx="10" cy="10" r="1" fill="currentColor"/>
+        </svg>
+        <span class="nav-label">Freelance Hub</span>
+        <span class="nav-badge">3</span>
+      </div>
+
+      <div class="nav-item" data-view="learning">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 8l8-5 8 5-8 5-8-5z"/>
+          <path d="M6 10.5v4c1 1 6 2 8 0v-4"/>
+          <path d="M18 8v5"/>
+        </svg>
+        <span class="nav-label">Learning Lab</span>
+      </div>
+
+      <div class="nav-item" data-view="nist">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 2L4 5v5c0 4 2.5 6.5 6 8 3.5-1.5 6-4 6-8V5l-6-3z"/>
+          <path d="M7 10l2 2 4-4"/>
+        </svg>
+        <span class="nav-label">NIST Security</span>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="user-avatar">AK</div>
+        <div class="user-info">
+          <div class="user-name">Ahmad K.</div>
+          <div class="user-tier">★ Pro Tier</div>
+        </div>
+        <div class="fullscreen-btn" onclick="toggleFullscreen()" title="Toggle Fullscreen">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M1 4V1h3M10 1h3v3M1 10v3h3M10 13h3v-3"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ═══════════════ MAIN ═══════════════ -->
+  <main id="main">
+
+    <!-- ─── HOME VIEW ─── -->
+    <div class="view active" id="view-home">
+      <div class="page-header">
+        <div class="page-title-group">
+          <div class="page-subtitle">System Overview</div>
+          <div class="page-title">Dashboard</div>
+        </div>
+        <div class="page-actions">
+          <div class="time-display" id="clock">--:--:--</div>
+          <button class="btn btn-ghost" onclick="showView('nist')">
+            <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M7 1L2 3.5v3.7c0 2.8 1.7 4.5 5 5.8 3.3-1.3 5-3 5-5.8V3.5L7 1z"/>
+            </svg>
+            NIST Report
+          </button>
+        </div>
+      </div>
+
+      <div class="home-grid">
+        <!-- Earnings Hero -->
+        <div class="glass-card earnings-card">
+          <div class="earnings-label">Estimated Monthly Earnings</div>
+          <div class="earnings-amount"><span>PKR</span> 12,450</div>
+          <div class="earnings-meta">
+            <div class="earnings-growth">
+              <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11V3M3 7l4-4 4 4"/></svg>
+              +18.3% vs last month
+            </div>
+            <div class="earnings-period">April 2026</div>
+          </div>
+          <div class="sparkline">
+            <svg viewBox="0 0 400 50" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="spGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#007BFF" stop-opacity="0.4"/>
+                  <stop offset="100%" stop-color="#007BFF" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M0,42 L30,38 L60,35 L90,40 L120,30 L150,28 L180,22 L210,25 L240,18 L270,15 L300,12 L330,8 L360,10 L400,5" stroke="#007BFF" stroke-width="2" fill="none"/>
+              <path d="M0,42 L30,38 L60,35 L90,40 L120,30 L150,28 L180,22 L210,25 L240,18 L270,15 L300,12 L330,8 L360,10 L400,5 L400,50 L0,50 Z" fill="url(#spGrad)"/>
+              <circle cx="400" cy="5" r="4" fill="#007BFF"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- AI Interface Card -->
+        <div class="glass-card ai-card">
+          <div class="card-title">
+            <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="6"/><path d="M7 4v3l2 2"/></svg>
+            Local AI Engine
+          </div>
+          <div class="ai-status-bar">
+            <div class="dot"></div>
+            <span>PHI-3 · 100% OFFLINE</span>
+          </div>
+          <div class="chat-window" id="chat-window">
+            <div class="chat-line sys">» LinkCycle OS Terminal v2.4.1</div>
+            <div class="chat-line">» Local LLM initialized.</div>
+            <div class="chat-line success">» System nominal. Ready.</div>
+            <div class="chat-line">&nbsp;</div>
+            <div class="chat-line"><span class="cursor-blink">█</span></div>
+          </div>
+          <button class="btn btn-primary" id="run-test-btn" onclick="runSystemTest()" style="width:100%;justify-content:center;">
+            <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3,1 13,7 3,13"/></svg>
+            Run System Test
+          </button>
+        </div>
+
+        <!-- Status Cards -->
+        <div class="status-row">
+          <div class="glass-card status-card">
+            <div class="card-title">
+              <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="6"/><path d="M4 7h6M7 4v6"/></svg>
+              Connectivity
+            </div>
+            <div class="status-card-value">
+              <div class="indicator ind-green"></div>
+              Offline Mode Active
+            </div>
+            <div class="status-card-sub">No outbound connections · Secure</div>
+          </div>
+          <div class="glass-card status-card">
+            <div class="card-title">
+              <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="1" y="3" width="12" height="9" rx="1.5"/><path d="M5 3V2M9 3V2"/></svg>
+              Hardware
+            </div>
+            <div class="status-card-value">
+              <div class="indicator ind-blue"></div>
+              LinkCycle Certified
+            </div>
+            <div class="status-card-sub">Device #LC-7740 · BIOS Locked</div>
+          </div>
+          <div class="glass-card status-card">
+            <div class="card-title">
+              <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 1L2 3.5v3.7c0 2.8 1.7 4.5 5 5.8 3.3-1.3 5-3 5-5.8V3.5L7 1z"/><path d="M4.5 7l2 2 3-3"/></svg>
+              Data Integrity
+            </div>
+            <div class="status-card-value">
+              <div class="indicator ind-green"></div>
+              NIST 800-88 Verified
+            </div>
+            <div class="status-card-sub">3-Pass Overwrite · Irretrievable</div>
+          </div>
+        </div>
+
+        <!-- Impact Footer -->
+        <div class="glass-card impact-card">
+          <div class="impact-inner">
+            <div class="impact-label">Environmental Impact</div>
+            <div class="impact-item">
+              <svg viewBox="0 0 16 16" fill="none" stroke="#28a745" stroke-width="1.8" stroke-linecap="round"><path d="M8 14V6M5 9L8 6l3 3M3 14h10"/></svg>
+              <div>
+                <div class="impact-val">4.2 kg</div>
+                <div class="impact-desc">E-Waste Diverted</div>
+              </div>
+            </div>
+            <div class="impact-item">
+              <svg viewBox="0 0 16 16" fill="none" stroke="#28a745" stroke-width="1.8" stroke-linecap="round"><path d="M8 14V5M5 9c-2-2-1-6 3-6s5 4 3 6M6 11c-3 0-4 2-4 3h12c0-1-1-3-4-3"/></svg>
+              <div>
+                <div class="impact-val">2 Trees</div>
+                <div class="impact-desc">Carbon Offset</div>
+              </div>
+            </div>
+            <div class="impact-item">
+              <svg viewBox="0 0 16 16" fill="none" stroke="#007BFF" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M5.5 8h5M8 5.5v5"/></svg>
+              <div>
+                <div class="impact-val">847 kWh</div>
+                <div class="impact-desc">Energy Saved</div>
+              </div>
+            </div>
+            <div class="impact-item">
+              <svg viewBox="0 0 16 16" fill="none" stroke="#00d4ff" stroke-width="1.8" stroke-linecap="round"><path d="M3 12L8 2l5 10H3zM6 9h4"/></svg>
+              <div>
+                <div class="impact-val">12 Devices</div>
+                <div class="impact-desc">Refurbished Total</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── FREELANCE HUB ─── -->
+    <div class="view" id="view-freelance">
+      <div class="page-header">
+        <div class="page-title-group">
+          <div class="page-subtitle">Income Machine</div>
+          <div class="page-title">Freelance Hub</div>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary">
+            <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="M7 4v3l2 2"/></svg>
+            Sync Tasks
+          </button>
+        </div>
+      </div>
+
+      <div class="hub-grid">
+        <div class="tasks-area">
+          <div class="tasks-header">
+            <h3>Available Offline Tasks</h3>
+            <div class="task-filter">
+              <button class="filter-btn active">All</button>
+              <button class="filter-btn">Available</button>
+              <button class="filter-btn">In Progress</button>
+              <button class="filter-btn">New</button>
+            </div>
+          </div>
+
+          <!-- Task 1 -->
+          <div class="glass-card task-card">
+            <div class="task-header">
+              <div>
+                <div class="task-name">AI Dataset Labeling</div>
+                <div class="task-category">MACHINE LEARNING · ANNOTATION</div>
+              </div>
+              <div class="task-reward">
+                <div class="amount">450</div>
+                <div class="currency">PKR / TASK</div>
+              </div>
+            </div>
+            <div class="task-footer">
+              <div>
+                <span class="task-badge badge-available">Available</span>
+              </div>
+              <button class="btn btn-primary" style="padding:7px 14px;font-size:11px;">Accept Task</button>
+            </div>
+          </div>
+
+          <!-- Task 2 -->
+          <div class="glass-card task-card">
+            <div class="task-header">
+              <div>
+                <div class="task-name">Voice-to-Text Transcription</div>
+                <div class="task-category">AUDIO · LANGUAGE PROCESSING</div>
+              </div>
+              <div class="task-reward">
+                <div class="amount">800</div>
+                <div class="currency">PKR / TASK</div>
+              </div>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-label"><span>Progress</span><span>65%</span></div>
+              <div class="progress-track"><div class="progress-fill" style="width:65%"></div></div>
+            </div>
+            <div class="task-footer" style="margin-top:10px;">
+              <span class="task-badge badge-progress">In Progress</span>
+              <button class="btn btn-ghost" style="padding:7px 14px;font-size:11px;">Continue</button>
+            </div>
+          </div>
+
+          <!-- Task 3 -->
+          <div class="glass-card task-card">
+            <div class="task-header">
+              <div>
+                <div class="task-name">Product Copywriting</div>
+                <div class="task-category">CONTENT · E-COMMERCE</div>
+              </div>
+              <div class="task-reward">
+                <div class="amount">1,200</div>
+                <div class="currency">PKR / TASK</div>
+              </div>
+            </div>
+            <div class="task-footer">
+              <span class="task-badge badge-new">★ New</span>
+              <button class="btn btn-primary" style="padding:7px 14px;font-size:11px;">Accept Task</button>
+            </div>
+          </div>
+
+          <!-- Task 4 -->
+          <div class="glass-card task-card">
+            <div class="task-header">
+              <div>
+                <div class="task-name">Form Data Extraction</div>
+                <div class="task-category">DATA ENTRY · OCR VERIFICATION</div>
+              </div>
+              <div class="task-reward">
+                <div class="amount">350</div>
+                <div class="currency">PKR / TASK</div>
+              </div>
+            </div>
+            <div class="task-footer">
+              <span class="task-badge badge-available">Available</span>
+              <button class="btn btn-primary" style="padding:7px 14px;font-size:11px;">Accept Task</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wallet Sidebar -->
+        <div>
+          <div class="glass-card wallet-card">
+            <div class="card-title">
+              <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="1" y="4" width="12" height="9" rx="1.5"/><path d="M9 8.5a.5.5 0 110-1 .5.5 0 010 1z" fill="currentColor" stroke="none"/><path d="M3 4V3a2 2 0 014 0v1"/></svg>
+              Wallet Balance
+            </div>
+            <div class="wallet-currency">PKR</div>
+            <div class="wallet-amount">4,200</div>
+            <div class="wallet-divider"></div>
+            <div class="wallet-stat">
+              <span class="wallet-stat-label">This Week</span>
+              <span class="wallet-stat-val">+PKR 1,250</span>
+            </div>
+            <div class="wallet-stat">
+              <span class="wallet-stat-label">Tasks Done</span>
+              <span class="wallet-stat-val">7</span>
+            </div>
+            <div class="wallet-stat">
+              <span class="wallet-stat-label">Pending</span>
+              <span class="wallet-stat-val">PKR 800</span>
+            </div>
+            <div class="wallet-stat">
+              <span class="wallet-stat-label">Success Rate</span>
+              <span class="wallet-stat-val" style="color:var(--accent-green)">98.2%</span>
+            </div>
+            <button class="btn btn-primary withdraw-btn">
+              <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10V2M4 7L7 10l3-3"/><path d="M2 12h10"/></svg>
+              Withdraw Funds
+            </button>
+          </div>
+
+          <div class="glass-card wallet-card" style="margin-top:14px;">
+            <div class="card-title">Recent Transactions</div>
+            <div class="wallet-transactions">
+              <div class="wallet-tx">
+                <div><div class="tx-name">AI Dataset Labeling</div><div class="tx-date">Apr 18, 2026</div></div>
+                <div class="tx-amount">+450</div>
+              </div>
+              <div class="wallet-tx">
+                <div><div class="tx-name">Image Classification</div><div class="tx-date">Apr 16, 2026</div></div>
+                <div class="tx-amount">+300</div>
+              </div>
+              <div class="wallet-tx">
+                <div><div class="tx-name">Form Extraction</div><div class="tx-date">Apr 15, 2026</div></div>
+                <div class="tx-amount">+350</div>
+              </div>
+              <div class="wallet-tx">
+                <div><div class="tx-name">Text Annotation</div><div class="tx-date">Apr 13, 2026</div></div>
+                <div class="tx-amount">+500</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── LEARNING LAB ─── -->
+    <div class="view" id="view-learning">
+      <div class="page-header">
+        <div class="page-title-group">
+          <div class="page-subtitle">Skill Development</div>
+          <div class="page-title">Learning Lab</div>
+        </div>
+        <div class="page-actions">
+          <div class="time-display">XP: 4,820 pts</div>
+        </div>
+      </div>
+
+      <div class="glass-card" style="padding:20px 24px;margin-bottom:18px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <div class="card-title" style="margin-bottom:6px;">
+              <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 1l1.8 3.6 4 .6-2.9 2.8.7 4L7 10l-3.6 1.9.7-4L1.1 5.2l4-.6z"/></svg>
+              Overall Progress
+            </div>
+            <div style="font-size:22px;font-weight:800;color:#fff;">Level 8 <span style="font-size:12px;font-weight:400;color:var(--text-muted);">— Data Specialist</span></div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">Next: Level 9</div>
+            <div style="font-size:13px;font-weight:700;color:var(--accent-blue);">4,820 / 6,000 XP</div>
+          </div>
+        </div>
+        <div style="margin-top:14px;">
+          <div class="progress-track" style="height:6px;">
+            <div class="progress-fill" style="width:80.3%;background:linear-gradient(90deg,var(--accent-blue),var(--accent-cyan));"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="learning-grid">
+        <div class="glass-card skill-card">
+          <div class="skill-icon blue">
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#007BFF" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="16" height="16" rx="2"/><path d="M8 11h6M11 8v6"/></svg>
+          </div>
+          <div class="skill-name">AI Data Labeling</div>
+          <div class="skill-desc">Master annotation techniques for image, text, and audio datasets used to train machine learning models.</div>
+          <div class="progress-bar" style="margin-bottom:10px;">
+            <div class="progress-label"><span>Proficiency</span><span>78%</span></div>
+            <div class="progress-track"><div class="progress-fill" style="width:78%"></div></div>
+          </div>
+          <div class="skill-meta">
+            <span class="skill-level">ADVANCED</span>
+            <span class="skill-xp">+120 XP / lesson</span>
+          </div>
+        </div>
+
+        <div class="glass-card skill-card">
+          <div class="skill-icon green">
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#28a745" stroke-width="1.8" stroke-linecap="round"><path d="M11 2a5 5 0 015 5c0 3-5 12-5 12S6 10 6 7a5 5 0 015-5z"/><circle cx="11" cy="7" r="2" fill="#28a745" stroke="none"/></svg>
+          </div>
+          <div class="skill-name">Transcription & NLP</div>
+          <div class="skill-desc">Develop precision audio transcription and natural language processing skills for real-world tasks.</div>
+          <div class="progress-bar" style="margin-bottom:10px;">
+            <div class="progress-label"><span>Proficiency</span><span>55%</span></div>
+            <div class="progress-track"><div class="progress-fill" style="width:55%;background:linear-gradient(90deg,var(--accent-green),#5aef8a)"></div></div>
+          </div>
+          <div class="skill-meta">
+            <span class="skill-level" style="color:var(--accent-green)">INTERMEDIATE</span>
+            <span class="skill-xp">+90 XP / lesson</span>
+          </div>
+        </div>
+
+        <div class="glass-card skill-card">
+          <div class="skill-icon orange">
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#ff6b35" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h14M4 10h10M4 14h7"/></svg>
+          </div>
+          <div class="skill-name">Copywriting & UX Writing</div>
+          <div class="skill-desc">Craft compelling product descriptions, microcopy, and marketing content optimized for conversion.</div>
+          <div class="progress-bar" style="margin-bottom:10px;">
+            <div class="progress-label"><span>Proficiency</span><span>32%</span></div>
+            <div class="progress-track"><div class="progress-fill" style="width:32%;background:linear-gradient(90deg,#ff6b35,#ffa07a)"></div></div>
+          </div>
+          <div class="skill-meta">
+            <span class="skill-level" style="color:var(--accent-orange)">BEGINNER</span>
+            <span class="skill-xp">+60 XP / lesson</span>
+          </div>
+        </div>
+
+        <div class="glass-card skill-card">
+          <div class="skill-icon cyan">
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#00d4ff" stroke-width="1.8" stroke-linecap="round"><path d="M11 2L3 6v5c0 5 3 8 8 9 5-1 8-4 8-9V6l-8-4z"/><path d="M8 11l2 2 4-4"/></svg>
+          </div>
+          <div class="skill-name">Data Security & NIST</div>
+          <div class="skill-desc">Learn professional data sanitization protocols, secure erasure standards, and compliance documentation.</div>
+          <div class="progress-bar" style="margin-bottom:10px;">
+            <div class="progress-label"><span>Proficiency</span><span>91%</span></div>
+            <div class="progress-track"><div class="progress-fill" style="width:91%;background:linear-gradient(90deg,#00d4ff,#007BFF)"></div></div>
+          </div>
+          <div class="skill-meta">
+            <span class="skill-level" style="color:var(--accent-cyan)">EXPERT</span>
+            <span class="skill-xp">+150 XP / lesson</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── NIST SECURITY VIEW ─── -->
+    <div class="view" id="view-nist">
+      <div class="page-header">
+        <div class="page-title-group">
+          <div class="page-subtitle">Compliance & Security</div>
+          <div class="page-title">NIST Security</div>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-ghost" onclick="printCert()">
+            <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="4" width="10" height="7" rx="1"/><path d="M4 4V2h6v2M4 10H2v-2.5M10 10h2V7.5"/></svg>
+            Export Certificate
+          </button>
+        </div>
+      </div>
+
+      <div class="cert-wrapper">
+        <div class="cert-card" id="cert">
+          <!-- Corner decorations -->
+          <div class="cert-corner tl">
+            <svg viewBox="0 0 20 20" fill="none" stroke="#007BFF" stroke-width="2">
+              <path d="M1 10V1h9"/>
+            </svg>
+          </div>
+          <div class="cert-corner tr">
+            <svg viewBox="0 0 20 20" fill="none" stroke="#007BFF" stroke-width="2">
+              <path d="M1 10V1h9"/>
+            </svg>
+          </div>
+          <div class="cert-corner bl">
+            <svg viewBox="0 0 20 20" fill="none" stroke="#007BFF" stroke-width="2">
+              <path d="M1 10V1h9"/>
+            </svg>
+          </div>
+          <div class="cert-corner br">
+            <svg viewBox="0 0 20 20" fill="none" stroke="#007BFF" stroke-width="2">
+              <path d="M1 10V1h9"/>
+            </svg>
+          </div>
+
+          <div class="cert-header">
+            <div class="cert-authority">LinkCycle Certification Authority · NIST 800-88 Compliant</div>
+            <div class="cert-title">Hardware Sanitization Report</div>
+            <div class="cert-subtitle">Certificate of Data Destruction & Device Verification</div>
+          </div>
+
+          <div class="cert-body">
+            <div class="cert-fields">
+              <div class="cert-field">
+                <div class="cert-field-label">Device Identifier</div>
+                <div class="cert-field-value">#LC-7740 · Laptop Chassis</div>
+              </div>
+              <div class="cert-field">
+                <div class="cert-field-label">Sanitization Method</div>
+                <div class="cert-field-value">DoD 5220.22-M — 3-Pass Overwrite</div>
+              </div>
+              <div class="cert-field">
+                <div class="cert-field-label">Standard Reference</div>
+                <div class="cert-field-value">NIST SP 800-88 Rev 1</div>
+              </div>
+              <div class="cert-field">
+                <div class="cert-field-label">Verified Date</div>
+                <div class="cert-field-value">2026-04-19 · 09:42:17 UTC</div>
+              </div>
+            </div>
+
+            <div class="cert-seal">
+              <div class="seal-ring">
+                <div class="seal-inner">
+                  <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="#007BFF" stroke-width="2.5" stroke-linecap="round">
+                    <path d="M24 6L8 13v11c0 10 6.5 18 16 21 9.5-3 16-11 16-21V13L24 6z"/>
+                    <path d="M17 24l5 5 9-9"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="seal-text">Integrity<br>Verified</div>
+            </div>
+
+            <div class="cert-fields">
+              <div class="cert-field">
+                <div class="cert-field-label">Data Recovery Status</div>
+                <div class="cert-field-value success">IRRETRIEVABLE · SECURE</div>
+              </div>
+              <div class="cert-field">
+                <div class="cert-field-label">Passes Completed</div>
+                <div class="cert-field-value">3 / 3 · 100% Verified</div>
+              </div>
+              <div class="cert-field">
+                <div class="cert-field-label">Certification Authority</div>
+                <div class="cert-field-value">LC-CA-ALPHA-07</div>
+              </div>
+              <div class="cert-field">
+                <div class="cert-field-label">Compliance Status</div>
+                <div class="cert-field-value success">FULLY COMPLIANT</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cert-footer">
+            <div class="cert-hash">
+              SHA-256: a3f9c2d1e8b047...4f1e9ca2d7b3<br>
+              Serial: LC-CERT-2026-7740-NIST88
+            </div>
+            <div class="cert-verified">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" color="#28a745"><path d="M8 2L3 4.5v4.2c0 3.2 2 5 5 6.3 3-1.3 5-3.1 5-6.3V4.5L8 2z"/><path d="M5.5 8.5l2 2 3-3"/></svg>
+              <span>Digitally Verified</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Additional NIST Info -->
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;width:100%;max-width:860px;">
+          <div class="glass-card" style="padding:16px 20px;text-align:center;">
+            <div style="font-size:28px;font-weight:900;color:var(--accent-green);">3</div>
+            <div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-muted);margin-top:4px;">Overwrite Passes</div>
+          </div>
+          <div class="glass-card" style="padding:16px 20px;text-align:center;">
+            <div style="font-size:28px;font-weight:900;color:var(--accent-blue);">100%</div>
+            <div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-muted);margin-top:4px;">Sectors Verified</div>
+          </div>
+          <div class="glass-card" style="padding:16px 20px;text-align:center;">
+            <div style="font-size:28px;font-weight:900;color:var(--accent-cyan);">0</div>
+            <div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-muted);margin-top:4px;">Bad Sectors Found</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  // ── Clock ──
+  function updateClock() {
+    const el = document.getElementById('clock');
+    if (el) el.textContent = new Date().toLocaleTimeString('en-GB');
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // ── Navigation ──
+  function showView(id) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    const view = document.getElementById('view-' + id);
+    if (view) view.classList.add('active');
+    const navItem = document.querySelector(`[data-view="${id}"]`);
+    if (navItem) navItem.classList.add('active');
+  }
+
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const view = item.getAttribute('data-view');
+      if (view) showView(view);
+    });
+  });
+
+  // ── Filter Buttons ──
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+    });
+  });
+
+  // ── Fullscreen ──
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  }
+
+  // ── Print Certificate ──
+  function printCert() {
+    window.print();
+  }
+
+  // ── System Test ──
+  const lines = [
+    { text: '» Initializing kernel modules...', cls: 'sys', delay: 0 },
+    { text: '» Loading local model: Phi-3-mini-4k-instruct', cls: '', delay: 600 },
+    { text: '» Allocating 2.4 GB RAM buffer...', cls: '', delay: 1200 },
+    { text: '» Verifying model integrity (SHA-256)... OK', cls: '', delay: 1900 },
+    { text: '» Loading weights: [████████████] 100%', cls: '', delay: 2600 },
+    { text: '» Quantization: INT4 applied · 4x speedup', cls: '', delay: 3200 },
+    { text: '» Offline inference engine: ACTIVE', cls: 'sys', delay: 3800 },
+    { text: '» Thermal status: 61°C · Normal', cls: '', delay: 4400 },
+    { text: '» Network isolation: CONFIRMED', cls: '', delay: 4900 },
+    { text: '» ─────────────────────────────', cls: '', delay: 5300 },
+    { text: '» Optimization Complete.', cls: 'success', delay: 5700 },
+    { text: '» LinkCycle AI is running 100% Offline. ✓', cls: 'success', delay: 6200 },
+    { text: '» Ready for inference.', cls: 'success', delay: 6700 },
+  ];
+
+  let testRunning = false;
+
+  function runSystemTest() {
+    if (testRunning) return;
+    testRunning = true;
+    const btn = document.getElementById('run-test-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="animation:spin 1s linear infinite"><path d="M12 7A5 5 0 112 7"/></svg> Running...';
+
+    const win = document.getElementById('chat-window');
+    win.innerHTML = '<div class="chat-line sys">» System Test Initiated — ' + new Date().toLocaleTimeString() + '</div>';
+
+    lines.forEach((line, i) => {
+      setTimeout(() => {
+        const div = document.createElement('div');
+        div.className = 'chat-line ' + (line.cls || '');
+        div.textContent = line.text;
+        win.appendChild(div);
+        win.scrollTop = win.scrollHeight;
+
+        if (i === lines.length - 1) {
+          setTimeout(() => {
+            testRunning = false;
+            btn.disabled = false;
+            btn.innerHTML = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3,1 13,7 3,13"/></svg> Run System Test';
+          }, 800);
+        }
+      }, line.delay);
+    });
+  }
+
+  // CSS spin animation
+  const style = document.createElement('style');
+  style.textContent = '@keyframes spin { to { transform: rotate(360deg); } }';
+  document.head.appendChild(style);
+
+  // Progress bars animate on load
+  setTimeout(() => {
+    document.querySelectorAll('.progress-fill').forEach(el => {
+      const w = el.style.width;
+      el.style.width = '0';
+      setTimeout(() => { el.style.width = w; }, 100);
+    });
+  }, 300);
+</script>
+</body>
+</html>
